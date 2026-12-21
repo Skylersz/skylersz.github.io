@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RamiMode Hub</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./styles.css">
+<script defer src="./app.js"></script></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5Z"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M16 3q6 4 0 8m2 4q4 1 4 6"/></symbol>
+<symbol id="like" viewBox="0 0 24 24"><path d="M6 10H2v11h4zm0 0 6-8q4 0 2 7h6q3 0 1 6l-2 6H6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+<header><nav><a class="brand" href="./"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" fill="#d1ff45"><path d="M1 29 10 3h21q10 0 6 11-2 6-9 7l6 8H22l-7-12h10l2-5h-9l-6 17Z"/></svg>RamiMode</a>
+<label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" placeholder="Search games" aria-label="Search games"><kbd>/</kbd></label>
+<button id="saved" aria-pressed="false"><svg><use href="#bookmark"/></svg>Saved</button></nav></header>
+<main>
+<section id="hero" aria-label="Spotlight" hidden>
+<img id="art" alt=""><div class="feature"><small>Spotlight</small>
+<h1 id="name"></h1><div id="tags"></div><div class="actions">
+<a class="play" id="launch" target="_blank" rel="noopener">Play on Roblox</a><button id="more">Details</button></div></div>
+<div class="controls"><div id="dots"></div><button id="prev" aria-label="Previous game"><svg><use href="#arrow"/></svg></button><button id="next" aria-label="Next game"><svg><use href="#arrow"/></svg></button></div>
+</section>
+<section id="catalog"><div class="tools"><h2><span id="heading">All games</span> <span id="result-label"></span></h2><select id="category" aria-label="Filter by genre"><option value="all">All genres</option><optgroup label="Genres"><option value="horror">Horror</option><option value="shooter">Shooters</option><option value="movement">Movement & parkour</option><option value="action">Action & co-op</option><option value="party">Party & social</option><option value="adventure">Adventure & exploration</option><option value="simulation">Simulation & creative</option></optgroup><optgroup label="Horror styles"><option value="story">Story-driven horror</option><option value="escape">Escape & chase</option><option value="psychological">Psychological horror</option><option value="survival">Survival horror</option><option value="anthology">Anthology</option><option value="extraction">Extraction</option><option value="supernatural">Supernatural</option></optgroup></select><select id="sort" aria-label="Sort games"><option value="featured">Featured</option><option value="players">Most active</option><option value="rating">Top rated</option><option value="az">A – Z</option></select></div>
+<div id="game-grid"></div><div id="empty-state" hidden><p>No games found</p><button id="clear-filters">Show all games</button></div></section>
+<footer id="update-label"></footer></main>
+<dialog aria-labelledby="detail-title" id="panel"><article>
+<img id="detail-image" alt=""><button id="detail-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+<div class="body"><small id="genre"></small><h2 id="detail-title"></h2><div id="by"></div><p id="summary"></p>
+<div id="stats"></div><details><summary>Roblox description</summary><p id="official"></p></details>
+<a id="play-link" class="play" target="_blank" rel="noopener">Play on Roblox</a></div></article></dialog></body></html>
