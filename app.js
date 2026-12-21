@@ -101,7 +101,7 @@
   const genre=g=>categoryTextFor(g).toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
   function link(a,g){
     a.href=robloxUrl(g);
-    a.textContent=g.placeId?'Play on Roblox':'Find on Roblox';
+    a.innerHTML=icon('play')+(g.placeId?'Play on Roblox':'Find on Roblox');
   }
   function spotlight(){
     const g=picks[slide];
@@ -115,6 +115,14 @@
   }
   function render(){
     spotlight();
+    $('random').disabled=!selectedGames().length;
+    $('crumb').textContent=onlySaved?'Saved':'Library';
+    for(const btn of filters){
+      const key=btn.dataset.filter;
+      btn.setAttribute('aria-pressed',!onlySaved && key===state.category);
+      btn.querySelector('em').textContent=state.games.filter(g=>key==='all'||categoryFor(g)===key).length;
+    }
+    savedCount();
     const games=selectedGames();
     $('heading').textContent=onlySaved?'Saved':state.search?'Results':state.category==='all'?'All games':$('category').selectedOptions[0].text;
     $('result-label').textContent=games.length;
@@ -125,7 +133,7 @@
       const live=state.live.get(g.id);
       const card=document.createElement('article');
       card.className='card';
-      card.innerHTML=`<button class="open"><span class="cover"><img alt=""></span><strong></strong>
+      card.innerHTML=`<button class="open"><span class="cover"><img loading="lazy" alt=""></span><strong></strong>
       <span class="meta">${icon('like')}${live?.rating!=null?live.rating+'%':'—'} ${icon('users')}${compactText(live?.players)}</span></button>
       <button class="save" aria-pressed="${saved.has(g.id)}">${icon('bookmark')}</button>`;
       setImage(card.querySelector('img'),g);
@@ -137,7 +145,7 @@
         if(saved.has(g.id))saved.delete(g.id);else saved.add(g.id);
         try {localStorage.ramiSaved=JSON.stringify([...saved])} catch {}
         save.setAttribute('aria-pressed',saved.has(g.id));
-        if(onlySaved)render();
+        savedCount(); if(onlySaved)render();
       };
       return card;
     }));
@@ -182,9 +190,43 @@
     state.sort=$('sort').value='featured';
     render();window.scrollTo(0,0);
   }
-  $('saved').onclick=()=>{onlySaved=!onlySaved;reset()};
+  const filters=document.querySelectorAll('[data-filter]');
+  const savedCount=()=>{$('saved').querySelector('em').textContent=saved.size};
+  const mobile=matchMedia('(max-width: 800px)');
+  function sidebar(show){
+    document.body.classList.toggle('collapsed',!mobile.matches&&!show);
+    document.body.classList.toggle('drawer',mobile.matches&&show);
+    $('sidebar').inert=!show;
+    $('menu').setAttribute('aria-expanded',show);
+  }
+  const closeDrawer=()=>{if(mobile.matches)sidebar(false)};
+  mobile.onchange=()=>sidebar(!mobile.matches);
+  mobile.onchange();
+  $('menu').onclick=()=>sidebar($('sidebar').inert);
+  $('shade').onclick=closeDrawer;
+  for(const btn of filters)btn.onclick=()=>{
+    onlySaved=false;
+    state.search=$('search').value='';
+    state.category=$('category').value=btn.dataset.filter;
+    closeDrawer();render();window.scrollTo(0,0);
+  };
+  $('saved').onclick=()=>{onlySaved=!onlySaved;closeDrawer();reset()};
+  $('random').onclick=()=>{
+    const games=selectedGames();
+    if(games.length)openDetails(games[Math.floor(Math.random()*games.length)]);
+  };
+  function layout(list){
+    $('game-grid').classList.toggle('rows',list);
+    $('grid').setAttribute('aria-pressed',!list);
+    $('list-view').setAttribute('aria-pressed',list);
+    try {localStorage.ramiView=list?'list':'grid'}catch{}
+  }
+  $('grid').onclick=()=>layout(false);
+  $('list-view').onclick=()=>layout(true);
+  try{layout(localStorage.ramiView==='list')}catch{}
   $('clear-filters').onclick=()=>{onlySaved=false;reset()};
   document.onkeydown=e=>{
+    if(e.key==='Escape')closeDrawer();
     if(e.key==='/'&&!panel.open&&document.activeElement!==$('search')){
       e.preventDefault();$('search').focus();
     }
@@ -200,4 +242,5 @@
   }
   init().catch(()=>{$('heading').textContent='Couldn’t load games. Refresh to retry.'});
 })();
+
 
