@@ -318,110 +318,172 @@
   init().catch(()=>{$('heading').textContent='Couldn’t load games. Refresh to retry.'});
 })();
 
-// Drifting contour field adapted from the relay. Cap the grid size on large displays.
+// Trace the contour map once. Keep the same connected curves as the water moves.
 (() => {
-    const canvas=document.getElementById('contours');
-    const ctx=canvas.getContext('2d');
-    if(!ctx)return;
-    const calm=matchMedia('(prefers-reduced-motion: reduce)');
-    let frame,last=0,time=0,nx,ny,dx,dy,field,scale;
-    let px=0,py=0,tx=0,ty=0,strength=0,target=0;
-    const {sin,cos,floor,min,max}=Math;
-    function resize(){
-        const w=innerWidth,h=innerHeight;
-        const ratio=min(devicePixelRatio||1,1.6,Math.sqrt(3000000/(w*h)));
-        canvas.width=Math.ceil(w*ratio);
-        canvas.height=Math.ceil(h*ratio);
-        const step=max(6, Math.sqrt(w*h/15500));
-        nx=Math.ceil(w/step)+1;
-        ny=Math.ceil(h/step)+1;
-        field=new Float32Array(nx*ny);
-        scale=max(480,Math.sqrt(w*h));
-        dx=dy=step/scale;
-        ctx.setTransform(step*ratio,0,0,step*ratio,0,0);
-        ctx.lineWidth=min(1.8,max(1.1,scale/830))/step;
-        const ink=ctx.createLinearGradient(0,0,nx,ny);
-        ink.addColorStop(0,'#c0c9c940');
-        ink.addColorStop(.42,'#97aba935');
-        ink.addColorStop(.7,'#b0b0c028');
-        ink.addColorStop(1,'#95bbb63b');
-        ctx.strokeStyle=ink;
-        ctx.lineJoin=ctx.lineCap='round';
-    }
-    function draw() {
-        const t = time*.185;
-        ctx.clearRect(0,0,nx,ny);
-        for(let j=0;j<ny;j++){
-            const y=(j-ny*.5)*dy;
-            for(let i=0;i<nx;i++){
-                const x=(i-nx*.5)*dx;
-                const rx=x-px,ry=y-py;
-                const pull=strength*.034/(1+60*(rx*rx+ry*ry));
-                const u=x+pull+.083*sin(y*8+x*3+t)+.034*cos(13*y-6*x-t*.6);
-                const v=y+pull*.7+.082*cos(x*7-y*2-t*.8)+.024*sin(14*x+7*y+t);
-                field[j*nx+i]=2.7*sin(7*u+3*v+t*.8)+2.4*cos(9*v-4*u-t)
-                    +1.4*sin(13*u+10*v-t*.6)+.72*cos(19*u-16*v+t*.9);
-            }
-        }
-        // Trace isolines of one continuous field. Resolve saddle cells by their center.
-        ctx.beginPath();
-        for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
-            const k=y*nx+x,a=field[k],b=field[k+1],c=field[k+nx+1],d=field[k+nx];
-            const hi=max(a,b,c,d);
-            for(let z=floor(min(a,b,c,d))+1;z<=hi;z++){
-                const mask=(a>=z?1:0)|(b>=z?2:0)|(c>=z?4:0)|(d>=z?8:0);
-                const top=x+(z-a)/(b-a),right=y+(z-b)/(c-b);
-                const bottom=x+(z-d)/(c-d),left=y+(z-a)/(d-a);
-                switch(mask){
-                    case 1:case 14:ctx.moveTo(x,left);ctx.lineTo(top,y);break;
-                    case 2:case 13:ctx.moveTo(top,y);ctx.lineTo(x+1,right);break;
-                    case 3:case 12:ctx.moveTo(x,left);ctx.lineTo(x+1,right);break;
-                    case 4:case 11:ctx.moveTo(x+1,right);ctx.lineTo(bottom,y+1);break;
-                    case 6:case 9:ctx.moveTo(top,y);ctx.lineTo(bottom,y+1);break;
-                    case 7:case 8:ctx.moveTo(x,left);ctx.lineTo(bottom,y+1);break;
-                    case 5:case 10:
-                        if((a+b+c+d>=4*z)===(a>=z)){
-                            ctx.moveTo(top,y);ctx.lineTo(x+1,right);
-                            ctx.moveTo(x,left);ctx.lineTo(bottom,y+1);
-                        }else{
-                            ctx.moveTo(x,left);ctx.lineTo(top,y);
-                            ctx.moveTo(x+1,right);ctx.lineTo(bottom,y+1);
-                        }
-                }
-            }
-        }
-        ctx.stroke();
-    }
-    function tick(now){
-        if(now-last>=1000/30-1){
-            time+=min(now-last,80)/1000;
-            last=now;
-            px+=(tx-px)*.15;
-            py+=(ty-py)*.15;
-            strength+=(target-strength)*.11;
-            draw();
-        }
-        frame=requestAnimationFrame(tick);
-    }
-    function restart(){
-        cancelAnimationFrame(frame);
-        if(document.hidden || document.getElementById('panel').open)return;
-        resize();
-        draw();
-        last=performance.now();
-        if(!calm.matches)frame=requestAnimationFrame(tick);
+  const canvas=document.getElementById('contours');
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const calm=matchMedia('(prefers-reduced-motion: reduce)');
+  const panel=document.getElementById('panel');
+  const {sin,cos,min,max,exp}=Math;
+  let frame,last,time=0,width,height,scale,ink,paths=[];
+  let x=0,y=0,tx=0,ty=0,trailX=0,trailY=0,pressure=0,target=0;
+
+  function contours(w,h){
+    // Include extra space so open ends stay outside the viewport during a sweep.
+    const step=.005, cols=Math.ceil((w+.46)/step), rows=Math.ceil((h+.46)/step);
+    const stride=cols+1, samples=new Float32Array(stride*(rows+1));
+    for(let j=0;j<=rows;j++){
+      const v=(j-rows*.5)*step;
+      for(let i=0;i<=cols;i++){
+        const u=(i-cols*.5)*step;
+        const a=u+.034*cos(13*v-6*u), b=v+.024*sin(14*u+7*v);
+        samples[j*stride+i]=2.7*sin(7*a+3*b)+2.4*cos(9*b-4*a)
+          +1.4*sin(13*a+10*b)+.72*cos(19*a-16*b);
+      }
     }
 
-    document.addEventListener('pointermove',e=>{
-        if(calm.matches||e.pointerType!=='mouse')return;
-        tx=(e.clientX-innerWidth/2)/scale;
-        ty=(e.clientY-innerHeight/2)/scale;
-        target=1;
-    },{passive:true});
-    document.documentElement.addEventListener('pointerleave',()=>target=0);
-    document.addEventListener('visibilitychange',restart);
-    window.addEventListener('resize',restart);
-    new MutationObserver(restart).observe(document.getElementById('panel'),{attributes:true,attributeFilter:['open']});
-    calm.addEventListener('change',restart);
-    restart();
+    // Neighboring cells share an edge and a contour level, hence one exact point.
+    const points=new Map();
+    function point(edge,level,u,v){
+      const id=edge*32+level;
+      let p=points.get(id);
+      if(!p){
+        p={u:(u-cols*.5)*step,v:(v-rows*.5)*step,links:[],seen:false};
+        points.set(id,p);
+      }
+      return p;
+    }
+    function join(a,b){a.links.push(b);b.links.push(a)}
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const k=j*stride+i,a=samples[k],b=samples[k+1],c=samples[k+stride+1],d=samples[k+stride];
+      const high=max(a,b,c,d);
+      for(let z=Math.floor(min(a,b,c,d))+1;z<=high;z++){
+        const cross=[];
+        if((a>=z)!==(b>=z))cross.push(point(k*2,z,i+(z-a)/(b-a),j));
+        if((b>=z)!==(c>=z))cross.push(point((k+1)*2+1,z,i+1,j+(z-b)/(c-b)));
+        if((d>=z)!==(c>=z))cross.push(point((k+stride)*2,z,i+(z-d)/(c-d),j+1));
+        if((a>=z)!==(d>=z))cross.push(point(k*2+1,z,i,j+(z-a)/(d-a)));
+        if(cross.length===4){
+          if((a-z)*(c-z)<(b-z)*(d-z))cross.unshift(cross.pop());
+          join(cross[2],cross[3]);
+        }
+        join(cross[0],cross[1]);
+      }
+    }
+    const curves=[];
+    function trace(p){
+      const coords=[];
+      while(p&&!p.seen){
+        p.seen=true;
+        coords.push(p.u,p.v);
+        p=p.links[0].seen?p.links[1]:p.links[0];
+      }
+      if(coords.length<6)return;
+      curves.push({closed:!!p,base:new Float32Array(coords),xy:new Float32Array(coords.length)});
+    }
+    for(const p of points.values())if(!p.seen&&p.links.length===1)trace(p);
+    for(const p of points.values())if(!p.seen)trace(p);
+    return curves;
+  }
+
+  function resize(){
+    width=innerWidth;height=innerHeight;
+    scale=max(490,Math.sqrt(width*height));
+    const ratio=min(max(1.5,devicePixelRatio||1),2,max(1,Math.sqrt(4200000/(width*height))));
+    canvas.width=Math.ceil(width*ratio);
+    canvas.height=Math.ceil(height*ratio);
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.lineWidth=min(1.7,max(1.15,scale/830));
+    ctx.lineJoin=ctx.lineCap='round';
+    ink=ctx.createLinearGradient(0,0,width,height);
+    ink.addColorStop(0,'#c0c9c940');
+    ink.addColorStop(.42,'#97aba935');
+    ink.addColorStop(.7,'#b0b0c028');
+    ink.addColorStop(1,'#95bbb63b');
+    paths=contours(width/scale,height/scale);
+  }
+
+  function draw(){
+    const t=time*.24;
+    const radius=min(220,max(115,scale*.16)), inv=1/(radius*radius);
+    const dragX=x-trailX,dragY=y-trailY;
+    const drag=.65/(1+Math.hypot(dragX,dragY)/(radius*.45));
+    ctx.clearRect(0,0,width,height);
+    ctx.beginPath();
+    for(const {base,xy,closed} of paths){
+      // Successive shears let adjacent lines flow together without folding.
+      for(let k=0;k<base.length;k+=2){
+        const u=base[k]+.074*sin(base[k+1]*8+t)+.024*cos(base[k+1]*4-t*1.65);
+        const v=base[k+1]+.079*cos(u*7-t*.9)+.021*sin(u*4+t*1.4);
+        let sx=width*.5+scale*u,sy=height*.5+scale*v;
+        const rx=sx-x,ry=sy-y,r2=(rx*rx+ry*ry)*inv;
+        if(pressure>.001&&r2<9){
+          const weight=pressure*exp(-r2);
+          sx+=weight*(rx*.50+dragX*drag);
+          sy+=weight*(ry*.50+dragY*drag);
+        }
+        xy[k]=sx;xy[k+1]=sy;
+      }
+      // Consecutive quadratic curves meet at a common midpoint with equal tangents.
+      const n=xy.length;
+      ctx.moveTo((xy[0]+xy[2])/2,(xy[1]+xy[3])/2);
+      for(let k=2;k<n-2;k+=2){
+        ctx.quadraticCurveTo(xy[k],xy[k+1],(xy[k]+xy[k+2])/2,(xy[k+1]+xy[k+3])/2);
+      }
+      if(closed){
+        ctx.quadraticCurveTo(xy[n-2],xy[n-1],(xy[n-2]+xy[0])/2,(xy[n-1]+xy[1])/2);
+        ctx.quadraticCurveTo(xy[0],xy[1],(xy[0]+xy[2])/2,(xy[1]+xy[3])/2);
+        ctx.closePath();
+      }
+    }
+    ctx.strokeStyle=ink;
+    ctx.stroke();
+    if(pressure>.01){
+      const glow=ctx.createRadialGradient(x,y,0,x,y,radius*1.6);
+      glow.addColorStop(0,'rgba(122,226,200,'+pressure*.42+')');
+      glow.addColorStop(1,'rgba(122,226,200,0)');
+      ctx.strokeStyle=glow;
+      ctx.stroke();
+    }
+  }
+
+  function tick(now){
+    const moving=Math.abs(tx-x)+Math.abs(ty-y)+Math.abs(x-trailX)+Math.abs(y-trailY)>1;
+    const fast=(moving&&pressure>.01)||Math.abs(target-pressure)>.01;
+    if(now-last>=1000/(fast?60:30)-1){
+      const dt=min(now-last,65)/1000;
+      last=now;
+      time+=dt;
+      const follow=1-exp(-dt*27),lag=1-exp(-dt*8);
+      x+=(tx-x)*follow;y+=(ty-y)*follow;
+      trailX+=(x-trailX)*lag;trailY+=(y-trailY)*lag;
+      pressure+=(target-pressure)*(1-exp(-dt*(target?12:6)));
+      draw();
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  function restart(){
+    cancelAnimationFrame(frame);
+    if(document.hidden||panel.open)return;
+    if(width!==innerWidth||height!==innerHeight)resize();
+    if(calm.matches)pressure=target=0;
+    draw();
+    last=performance.now();
+    if(!calm.matches)frame=requestAnimationFrame(tick);
+  }
+  function release(){target=0}
+  document.addEventListener('pointermove',e=>{
+    if(calm.matches||panel.open||e.pointerType==='touch')return;
+    tx=e.clientX;ty=e.clientY;
+    if(pressure<.01){x=trailX=tx;y=trailY=ty}
+    target=1;
+  },{passive:true});
+  document.documentElement.addEventListener('pointerleave',release);
+  window.addEventListener('blur',release);
+  document.addEventListener('visibilitychange',restart);
+  window.addEventListener('resize',restart);
+  new MutationObserver(()=>{release();restart()}).observe(panel,{attributes:true,attributeFilter:['open']});
+  calm.addEventListener('change',restart);
+  restart();
 })();

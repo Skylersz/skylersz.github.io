@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RamiMode Hub</title><link rel="icon" href="./favicon.svg?v=3"><link rel="stylesheet" href="./styles.css?v=3">
-<script defer src="./app.js?v=3"></script></head><body>
+<title>RamiMode Hub</title><link rel="icon" href="./favicon.svg?v=3"><link rel="stylesheet" href="./styles.css?v=4">
+<script defer src="./app.js?v=4"></script></head><body>
 <canvas id="contours" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5Z"/></symbol>
@@ -160,7 +160,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
  -->
 <aside id="sidebar">
-<a class="brand" href="./"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" fill="#e6e7ea"><path d="M1 29 10 3h21q10 0 6 11-2 6-9 7l6 8H22l-7-12h10l2-5h-9l-6 17Z"/></svg><span>RamiMode</span></a>
+<a class="brand" href="./" aria-label="RamiMode home"><img src="./favicon.svg?v=3" alt=""></a>
 <nav aria-label="Library"><small>Library</small>
 <button data-filter="all"><svg aria-hidden="true"><use href="#library"/></svg>All games<em></em></button>
 <button id="saved" aria-pressed="false"><svg aria-hidden="true"><use href="#bookmark"/></svg>Saved<em></em></button>
@@ -176,6 +176,7 @@ SOFTWARE.
 </aside>
 <button id="shade" aria-label="Dismiss navigation"></button>
 <header><button id="menu" aria-label="Toggle sidebar" aria-controls="sidebar"><svg aria-hidden="true"><use href="#panel-left"/></svg></button>
+<a class="mobile-brand" href="./" aria-label="RamiMode home"><img src="./favicon.svg?v=3" alt=""></a>
 <div class="current"><svg aria-hidden="true"><use href="#library"/></svg><span id="crumb">Library</span></div>
 <label><svg aria-hidden="true"><use href="#search-icon"/></svg><input type="search" id="search" placeholder="Search games" aria-label="Search games"><kbd>/</kbd></label>
 <button id="random" aria-label="Pick a random game" title="Pick a random game"><svg aria-hidden="true"><use href="#shuffle"/></svg><span>Random</span></button></header>
